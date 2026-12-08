@@ -1,5 +1,5 @@
 # yakuza_gmt_blender
-Actively maintained version of Blender Import/Export addon for Yakuza series GMT animation files. Can also import CMT camera animations. Supports Blender versions >= 4.0.
+Actively maintained version of Blender Import/Export addon for Yakuza series GMT animation files. Can also import CMT camera animations. Supports Blender versions >= 5.0.
  
 ***
  
