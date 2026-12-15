@@ -5,6 +5,7 @@ from typing import Dict
 import bpy
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 from bpy.types import Action, Operator
+from bpy_extras.anim_utils import action_ensure_channelbag_for_slot
 from bpy_extras.io_utils import ImportHelper
 from mathutils import Quaternion, Vector
 
@@ -939,8 +940,6 @@ def apply_face_target_anim_to_shape_keys(ao):
     if(not face_bone):
         return False
     
-    fcurves_to_remove = []
-
     action = ao.animation_data.action if ao.animation_data else None
     if action:
         for fcurve in get_action_fcurves(action):
@@ -960,32 +959,30 @@ def apply_face_target_anim_to_shape_keys(ao):
                     ]
 
                     for mesh_obj in meshes:
-                        print(f"🔎 Checking mesh: {mesh_obj.name}")
+                        print(f"Checking mesh: {mesh_obj.name}")
 
                         #Skip if shape key does not exist
                         if not mesh_obj.data.shape_keys or shape_key_target not in mesh_obj.data.shape_keys.key_blocks:
-                            print(f"⚠️ Shape key '{shape_key_target}' not found on '{mesh_obj.name}' — skipping.")
+                            print(f"Shape key '{shape_key_target}' not found on '{mesh_obj.name}' — skipping.")
                             continue
 
-                        #Get the shape key data block
-                        shape_keys = mesh_obj.data.shape_keys
+                        shape_anim = mesh_obj.data.shape_keys.animation_data_create()
+                        if shape_anim.action is None:
+                            shape_anim.action = bpy.data.actions.new(name=f"{mesh_obj.name}_ShapeKeyAction")
+                        if shape_anim.action_slot is None:
+                            shape_anim.action_slot = shape_anim.action.slots.new(
+                                id_type='KEY', name=mesh_obj.data.shape_keys.name
+                            )
 
-                        #Make sure it has animation data
-                        if not shape_keys.animation_data:
-                            shape_keys.animation_data_create()
-                        if not shape_keys.animation_data.action:
-                            action = bpy.data.actions.new(name=f"{mesh_obj.name}_ShapeKeyAction")
-
-                        #Remove old FCurve(s)
+                        shape_fcurves = action_ensure_channelbag_for_slot(
+                            shape_anim.action, shape_anim.action_slot
+                        ).fcurves
                         shape_key_path = f'key_blocks["{shape_key_target}"].value'
-                        existing = [fc for fc in get_action_fcurves(action) if fc.data_path == shape_key_path]
-                        for fc in existing:
-                            get_action_fcurves(action).remove(fc)
+                        for old_fcurve in list(shape_fcurves):
+                            if old_fcurve.data_path == shape_key_path:
+                                shape_fcurves.remove(old_fcurve)
 
-                        #Add new FCurve for shape key value
-                        new_fcurve = get_action_fcurves(shape_keys.animation_data.action).new(
-                            data_path=shape_key_path
-                        )
+                        new_fcurve = shape_fcurves.new(data_path=shape_key_path)
 
                         #Insert remapped keyframes
                         for kp in fcurve.keyframe_points:
@@ -996,8 +993,7 @@ def apply_face_target_anim_to_shape_keys(ao):
                             new_kp = new_fcurve.keyframe_points.insert(frame, shape_val, options={'FAST'})
                             new_kp.interpolation = kp.interpolation
 
-                        fcurves_to_remove.append(fcurve)
-                        assign_object_action(shape_keys, action)
+                        new_fcurve.update()
                         print(f"Applied shape key curve to '{mesh_obj.name}'")
                         is_any_shape_key_applied = True
 

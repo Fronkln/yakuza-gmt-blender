@@ -6,6 +6,7 @@ from bpy.types import AddonPreferences
 from .exporter import ExportGMT, menu_func_export
 from .importer import ImportGMT, create_pose_bone_type, menu_func_import
 from .importer import ImportFaceTargetGMT
+from .mfb_importer import ImportMFB, menu_func_import_mfb
 from .pattern import GMTPatternIndicesPanel, GMTPatternPanel
 from .coordinate_converter import get_action_fcurves
 # from .pattern import apply_patterns
@@ -73,6 +74,7 @@ class StringPropertyGroup(bpy.types.PropertyGroup):
 classes = (
     ImportGMT,
     ImportFaceTargetGMT,
+    ImportMFB,
     ExportGMT,
     GMTPatternPanel,
     GMTPatternIndicesPanel,
@@ -111,6 +113,7 @@ def register_addon():
     # Add to the export / import menu
     bpy.types.TOPBAR_MT_file_export.append(menu_func_export)
     bpy.types.TOPBAR_MT_file_import.append(menu_func_import)
+    bpy.types.TOPBAR_MT_file_import.append(menu_func_import_mfb)
 
     # Store a collection in the scene to save new pattern types created while importing
     setattr(bpy.types.Scene, 'pattern_types', bpy.props.CollectionProperty(type=StringPropertyGroup))
@@ -145,6 +148,7 @@ The animation will be interpolated from the current keyframe's state to the next
 def unregister_addon():
     # Remove from the export / import menu
     bpy.types.TOPBAR_MT_file_export.remove(menu_func_export)
+    bpy.types.TOPBAR_MT_file_import.remove(menu_func_import_mfb)
     bpy.types.TOPBAR_MT_file_import.remove(menu_func_import)
 
     # Remove handlers

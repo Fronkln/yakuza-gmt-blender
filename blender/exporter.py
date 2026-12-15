@@ -1,9 +1,11 @@
+import re
 from copy import deepcopy
 from typing import Dict, List
 
 import bpy
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 from bpy.types import Action, FCurve, Operator
+from bpy_extras.anim_utils import animdata_get_channelbag_for_assigned_slot
 from bpy_extras.io_utils import ExportHelper
 from mathutils import Quaternion, Vector
 
@@ -426,52 +428,28 @@ class GMTExporter:
             bone.patterns_face = pattern_face_curves
 
 
-        # Export any face target animation
-        # If there is any mesh with shape keys on them we had removed the pat2 animation data and moved it to shape keys earlier. We are now just gonna generate them
-        if(bone_name == "face_c_n"):
-           shape_target_mesh = get_ideal_mesh_for_shape_key_export(self.context.active_object) 
-           if shape_target_mesh != None and shape_target_mesh.data.shape_keys and shape_target_mesh.data.shape_keys.animation_data:
-                action = shape_target_mesh.data.shape_keys.animation_data.action
+        if bone_name == "face_c_n":
+            shape_mesh = get_ideal_mesh_for_shape_key_export(self.context.active_object)
+            if shape_mesh is not None:
+                shape_anim = shape_mesh.data.shape_keys.animation_data
+                channelbag = animdata_get_channelbag_for_assigned_slot(shape_anim)
+                if channelbag is not None:
+                    for fcurve in channelbag.fcurves:
+                        match = re.fullmatch(r'key_blocks\["(.+?)"\]\.value', fcurve.data_path)
+                        if not match:
+                            continue
 
-                shape_key_fcurves = []
+                        shape_key_target = OEDEFaceTarget[match.group(1)]
+                        curve = GMTCurve(GMTCurveType.PATTERN_FACE, shape_key_target.value)
+                        for point in fcurve.keyframe_points:
+                            frame = point.co.x
+                            magnitude = max(0, min(128, round(fcurve.evaluate(frame) * 255)))
+                            # GMT stores a signed byte and the importer uses its magnitude.
+                            value = -128 if magnitude == 128 else magnitude
+                            curve.keyframes.append(GMTKeyframe(int(frame), (value,)))
+                        pattern_face_curves.append(curve)
 
-                if action:
-                    # Shape key fcurves typically start with 'key_blocks["ShapeKeyName"]'
-                    shape_key_fcurves = [
-                        fc for fc in get_action_fcurves(action) 
-                        if fc.data_path.startswith('key_blocks["')
-                    ]
-
-                original_values = {}
-
-
-                for fcurve in shape_key_fcurves:
-                    if all(0.0 <= kp.co[1] <= 0.5 for kp in fcurve.keyframe_points):
-                        original_values[fcurve] = [kp.co[1] for kp in fcurve.keyframe_points]
-                        for kp in fcurve.keyframe_points:
-                            kp.co[1] = kp.co[1] * 255.0
-                            print(kp.co[1])
-                        fcurve.update()
-
-                import re
-                for fcurve in shape_key_fcurves:
-                    prefix = 'pose.bones["face_c_n"].'
-                    shape_name = re.search(r'key_blocks\["(.+?)"\]', fcurve.data_path).group(1)
-
-                    shape_key_target = OEDEFaceTarget[shape_name]
-
-                    curve = self.make_curve([fcurve], GMTCurveType.PATTERN_FACE, shape_key_target.value, "face_c_n")
-                    pattern_face_curves.append(curve)
-
-                    print("Exported face target " + shape_name)
-
-                for fcurve, values in original_values.items():
-                    for kp, original_val in zip(fcurve.keyframe_points, values):
-                        kp.co[1] = original_val
-                    fcurve.update()
-
-                bone.patterns_face = pattern_face_curves
-
+                    bone.patterns_face = pattern_face_curves
 
         return bone
 
