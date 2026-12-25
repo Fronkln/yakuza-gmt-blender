@@ -546,7 +546,7 @@ class GMTImporter:
             if self.merge_vector_curves:
                 # Bone names are constant because vector does not exist pre-Ishin
                 center_bone = bones.get('center_c_n')
-                vector_bone = bones.get('vector_c_n')
+                vector_bone = try_get_vector_bone(bones)
 
                 if(center_bone != None and vector_bone != None):
                     merge_vector(center_bone, vector_bone, vector_version, self.is_auth)
@@ -920,6 +920,14 @@ def menu_func_import(self, context):
     self.layout.operator(ImportGMT.bl_idname, text='Yakuza Animation (.gmt/.cmt/.ifa)')
     self.layout.operator(ImportFaceTargetGMT.bl_idname, text='Yakuza Face Target Animation (f_res .gmt)')
 
+def try_get_vector_bone(bones):
+    vector_bone = bones.get('vector_c_n')
+    
+    if(vector_bone):
+        return vector_bone
+    else:
+        return bones.get('vector_v_n')
+
 
 def get_flag_name(enum_class, value):
     try:
@@ -959,11 +967,8 @@ def apply_face_target_anim_to_shape_keys(ao):
                     ]
 
                     for mesh_obj in meshes:
-                        print(f"Checking mesh: {mesh_obj.name}")
-
                         #Skip if shape key does not exist
                         if not mesh_obj.data.shape_keys or shape_key_target not in mesh_obj.data.shape_keys.key_blocks:
-                            print(f"Shape key '{shape_key_target}' not found on '{mesh_obj.name}' — skipping.")
                             continue
 
                         shape_anim = mesh_obj.data.shape_keys.animation_data_create()

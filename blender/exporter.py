@@ -335,7 +335,7 @@ class GMTExporter:
         # Try splitting vector from center
         if self.split_vector_curves and self.gmt_game in ['ISHIN', 'DE', 'DE2']:
             centerBone = anm.bones.get('center_c_n')
-            vectorBone = anm.bones.get('vector_c_n')
+            vectorBone = try_get_vector_bone(anm.bones)
 
             if(centerBone != None and vectorBone != None):
                 split_vector(centerBone, vectorBone, GMTVectorVersion.DRAGON_VECTOR if (
@@ -797,7 +797,15 @@ def get_ideal_mesh_for_shape_key_export(ao):
             target_mesh = obj
             break 
 
-    return target_mesh  
+    return target_mesh 
+
+def try_get_vector_bone(bones):
+    vector_bone = bones.get('vector_c_n')
+    
+    if(vector_bone):
+        return vector_bone
+    else:
+        return bones.get('vector_v_n')
 
 def menu_func_export(self, context):
     self.layout.operator(ExportGMT.bl_idname, text='Yakuza Animation (.gmt/.cmt/.ifa)')
